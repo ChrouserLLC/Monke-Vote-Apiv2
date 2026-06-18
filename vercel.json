@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "api/index.py"
+    }
+  ],
+  "env": {
+    "DATABASE_URL": "@monke_vote_database_url",
+    "ADMIN_SECRET": "@monke_vote_admin_secret",
+    "PLAYFAB_SECRET_KEY": "@monke_vote_playfab_secret",
+    "ALLOWED_ORIGINS": "@monke_vote_allowed_origins"
+  }
+}
