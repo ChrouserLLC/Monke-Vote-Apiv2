@@ -133,7 +133,7 @@ async def deactivate_poll(
 
 class _AdminPollsQuery(BaseModel):
     AdminSecret: str
-    TitleId: str = "63FDD"
+    TitleId: str = "1626EA"
     IncludeInactive: bool = True
 
 

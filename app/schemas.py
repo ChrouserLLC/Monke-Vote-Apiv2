@@ -24,7 +24,7 @@ class _BaseSchema(BaseModel):
 
 class FetchPollRequest(BaseModel):
     """Body sent by MonkeVoteController when fetching available polls."""
-    TitleId: str = Field(..., examples=["63FDD"])
+    TitleId: str = Field(..., examples=["1626EA"])
     PlayFabId: str
     PlayFabTicket: str
     IncludeInactive: bool = False
@@ -62,7 +62,7 @@ class FetchPollsResponse(_BaseSchema):
 class VoteRequest(BaseModel):
     """Body sent by MonkeVoteController when a player casts a vote."""
     PollId: int
-    TitleId: str = Field(..., examples=["63FDD"])
+    TitleId: str = Field(..., examples=["1626EA"])
     PlayFabId: str
     OculusId: str = ""
     UserNonce: str = ""
@@ -98,7 +98,7 @@ class VoteResponse(_BaseSchema):
 
 class CreatePollRequest(BaseModel):
     """Admin endpoint — create a new poll manually."""
-    TitleId: str = Field(default="63FDD", examples=["63FDD"])
+    TitleId: str = Field(default="1626EA", examples=["1626EA"])
     Question: str = Field(..., min_length=3, max_length=512)
     VoteOptions: list[str] = Field(..., min_length=2, max_length=2)
     EndTime: Optional[datetime] = None
