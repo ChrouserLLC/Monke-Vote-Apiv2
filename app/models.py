@@ -9,7 +9,7 @@ Vote  - one row per (PlayFabId, PollId) prevents duplicate voting;
 import json
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, Integer, String, Boolean, DateTime, Text, UniqueConstraint
+    Column, Integer, String, Boolean, DateTime, Text, UniqueConstraint, ForeignKey
 )
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -92,7 +92,7 @@ class Vote(Base):
 
     # Composite uniqueness: one vote per user per poll (enforced at DB level too)
     playfab_id = Column(String(128), nullable=False, index=True)
-    poll_id = Column(Integer, nullable=False, index=True)
+    poll_id = Column(Integer, ForeignKey("polls.id"), nullable=False, index=True)
 
     # Which option the user selected (0 or 1)
     option_index = Column(Integer, nullable=False)
