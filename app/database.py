@@ -1,35 +1,38 @@
 """
 database.py - SQLAlchemy engine, session factory, and Base declaration.
+
+Uses pg8000 as the Postgres driver (pure Python, no binaries = works on Vercel).
 """
 
 import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
-# Vercel's writable temp dir for SQLite fallback
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:////tmp/monke_vote.db")
 
-# Neon (and most hosted Postgres) gives a URL starting with "postgres://"
-# SQLAlchemy requires "postgresql://" — fix it if needed
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+# Normalize postgres:// -> postgresql+pg8000:// for SQLAlchemy + pg8000
+if DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql://"):
+    # Strip any params that pg8000 doesn't support
+    base = DATABASE_URL.split("?")[0]
+    DATABASE_URL = base.replace("postgres://", "postgresql+pg8000://", 1)
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+pg8000://", 1)
 
-# Build connect_args
 if DATABASE_URL.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
+    engine = create_engine(DATABASE_URL, connect_args=connect_args, echo=False)
 else:
-    # For Neon / any Postgres with SSL
-    connect_args = {
-        "sslmode": "require",
-        "connect_timeout": 10,
-    }
+    # pg8000 handles SSL via ssl_context
+    import ssl
+    ssl_context = ssl.create_default_context()
+    ssl_context.check_hostname = False
+    ssl_context.verify_mode = ssl.CERT_NONE
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True,   # drops stale connections automatically
-    echo=False,
-)
+    engine = create_engine(
+        DATABASE_URL,
+        connect_args={"ssl_context": ssl_context},
+        pool_pre_ping=True,
+        echo=False,
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

@@ -5,8 +5,8 @@ uvicorn[standard]==0.29.0
 # Database
 sqlalchemy==2.0.30
 
-# Postgres driver (required for Neon/Supabase/Railway on Vercel)
-psycopg2-binary==2.9.9
+# Postgres driver - pg8000 is pure Python, works on Vercel without binary deps
+pg8000==1.31.2
 
 # HTTP client (for PlayFab ticket validation)
 httpx==0.27.0
@@ -14,5 +14,5 @@ httpx==0.27.0
 # Vercel serverless adapter
 mangum==0.17.0
 
-# Pydantic v2 (FastAPI 0.111 bundles this, listed explicitly for clarity)
+# Pydantic v2
 pydantic==2.7.1
