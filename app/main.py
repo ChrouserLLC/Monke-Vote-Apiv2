@@ -96,7 +96,35 @@ app.include_router(admin.router)
 @app.get("/health", tags=["meta"], summary="Health check")
 async def health():
     """Simple liveness probe. Returns 200 when the service is up."""
-    return {"status": "ok", "service": "monke-vote-api"}
+    from sqlalchemy import text
+    import os
+    db_url = os.getenv("DATABASE_URL", "NOT SET")
+    # Mask password for safety
+    try:
+        from urllib.parse import urlparse
+        parsed = urlparse(db_url)
+        db_display = f"{parsed.scheme}://***@{parsed.hostname}{parsed.path}"
+    except Exception:
+        db_display = db_url[:20] + "..."
+
+    db_ok = False
+    db_error = None
+    try:
+        from app.database import engine
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception as e:
+        db_error = str(e)
+
+    return {
+        "status": "ok",
+        "service": "monke-vote-api",
+        "database_url_set": os.getenv("DATABASE_URL") is not None,
+        "database_url": db_display,
+        "database_connected": db_ok,
+        "database_error": db_error,
+    }
 
 
 @app.get("/", tags=["meta"], include_in_schema=False)

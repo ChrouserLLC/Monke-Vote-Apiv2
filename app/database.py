@@ -1,40 +1,44 @@
 """
 database.py - SQLAlchemy engine, session factory, and Base declaration.
-
-Uses SQLite by default (monke_vote.db in the project root).
-On Vercel, SQLite writes to /tmp since the filesystem is ephemeral;
-swap DATABASE_URL to a real Postgres/MySQL URL for production persistence.
 """
 
 import os
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
-# Allow overriding via environment variable for production (e.g. Postgres on Railway/Supabase)
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./monke_vote.db")
+# Vercel's writable temp dir for SQLite fallback
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:////tmp/monke_vote.db")
 
-# SQLite needs check_same_thread=False; ignored for other DBs
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+# Neon (and most hosted Postgres) gives a URL starting with "postgres://"
+# SQLAlchemy requires "postgresql://" — fix it if needed
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+# Build connect_args
+if DATABASE_URL.startswith("sqlite"):
+    connect_args = {"check_same_thread": False}
+else:
+    # For Neon / any Postgres with SSL
+    connect_args = {
+        "sslmode": "require",
+        "connect_timeout": 10,
+    }
 
 engine = create_engine(
     DATABASE_URL,
     connect_args=connect_args,
-    echo=False,  # Set True for SQL query logging during dev
+    pool_pre_ping=True,   # drops stale connections automatically
+    echo=False,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 class Base(DeclarativeBase):
-    """Shared declarative base for all ORM models."""
     pass
 
 
 def get_db():
-    """
-    FastAPI dependency that yields a DB session and closes it after the request.
-    Usage: db: Session = Depends(get_db)
-    """
     db = SessionLocal()
     try:
         yield db
