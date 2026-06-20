@@ -1,2 +1,20 @@
+# Vercel internals
 .vercel
-.env*
+
+# Environment files — NEVER commit secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# SQLite dev database
+*.db

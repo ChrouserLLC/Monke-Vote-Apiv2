@@ -1,23 +1,32 @@
-# Monke Vote API
+# Monke Vote API v2
 
-FastAPI backend for the **Gorilla Tag fan game** voting/prediction system.  
-Consumed by `MonkeVoteController.cs` in Unity.
+> **Made by Validation with love &lt;3** | AI assistance by [ChatGPT](https://chat.openai.com)
+
+A public, self-hostable FastAPI backend for voting and prediction polls — built for Gorilla Tag fan games and consumed by `MonkeVoteController.cs` in Unity.
 
 ---
 
-## Project Structure
+## ✨ What it does
+
+- Players **vote** on binary polls (two options) authenticated via PlayFab session tickets.
+- Players can also cast a **prediction** vote on the same poll.
+- Admins create and manage polls via a secret-protected admin API.
+- A live **status page** at `/` shows whether the API is online or offline.
+
+---
+
+## 📁 Project Structure
 
 ```
-monke-vote-api/
+monke-vote-apiv2/
 ├── api/
 │   └── index.py          # Vercel serverless entry point (Mangum wrapper)
 ├── app/
-│   ├── __init__.py
-│   ├── main.py           # FastAPI app, CORS, router registration, lifespan
+│   ├── main.py           # FastAPI app, CORS, router registration, status page
 │   ├── database.py       # SQLAlchemy engine + session factory
 │   ├── models.py         # ORM: Poll, Vote
 │   ├── schemas.py        # Pydantic v2 request/response models
-│   ├── crud.py           # DB operations (no logic in routers)
+│   ├── crud.py           # DB operations
 │   ├── routers/
 │   │   ├── polls.py      # POST /api/FetchPoll, POST /api/Vote
 │   │   └── admin.py      # POST /admin/create-poll, etc.
@@ -30,144 +39,156 @@ monke-vote-api/
 
 ---
 
-## Local Development
+## 🚀 Deploy to Vercel (recommended — free)
 
-### 1. Install dependencies
-
-```bash
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS/Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-### 2. Run the server
+### Step 1 — Fork or clone this repo
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+git clone https://github.com/ChrouserLLC/Monke-Vote-Apiv2.git
+cd Monke-Vote-Apiv2
 ```
 
-Swagger UI: http://localhost:8000/docs
+### Step 2 — Set up a free Postgres database
 
-### 3. Environment variables (optional for local dev)
+Use any of these (all have free tiers):
 
-| Variable              | Default                  | Description                                      |
-|-----------------------|--------------------------|--------------------------------------------------|
-| `DATABASE_URL`        | `sqlite:///./monke_vote.db` | SQLAlchemy connection string                  |
-| `ADMIN_SECRET`        | `change-me-in-production`| Secret for admin endpoints                       |
-| `PLAYFAB_SECRET_KEY`  | _(empty)_                | PlayFab Server API secret. If unset, validation is skipped (dev mode). |
-| `ALLOWED_ORIGINS`     | `*`                      | Comma-separated CORS origins                     |
+| Service | URL |
+|---------|-----|
+| [Neon](https://neon.tech) | Recommended — generous free tier |
+| [Supabase](https://supabase.com) | Full Postgres + dashboard |
+| [Railway](https://railway.app) | Easy setup |
 
-Create a `.env` file (never commit it) and load with `python-dotenv` or set directly:
-
-```env
-ADMIN_SECRET=super-secret-key
-PLAYFAB_SECRET_KEY=your-playfab-server-key
+Copy the **connection string** — it looks like:
 ```
+postgresql://user:password@host/dbname
+```
+
+### Step 3 — Deploy to Vercel
+
+1. Go to [vercel.com](https://vercel.com) and sign in (GitHub login works).
+2. Click **"Add New Project"** → Import your forked repo.
+3. Under **Environment Variables**, add:
+
+| Variable | Value |
+|----------|-------|
+| `DATABASE_URL` | Your Postgres connection string from Step 2 |
+| `ADMIN_SECRET` | A strong secret you make up (e.g. `my-super-secret-123`) |
+| `PLAYFAB_SECRET_KEY` | Your PlayFab Server secret key (leave blank for dev/testing) |
+| `ALLOWED_ORIGINS` | `*` for public, or comma-separated origins like `https://mygame.com` |
+
+4. Click **Deploy**. Vercel will build and deploy automatically.
+5. Visit your deployment URL — you'll see the **status page** at `/`.
+
+### Step 4 — Verify it works
+
+- `/` → Status page (online/offline indicator with image)
+- `/docs` → Swagger UI to test all endpoints
+- `/health` → Raw JSON health check
 
 ---
 
-## API Reference
+## 💻 Local Development
 
-### POST `/api/FetchPoll`
+```bash
+# 1. Create and activate virtualenv
+python -m venv .venv
+.venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # macOS/Linux
 
-Fetch polls for a TitleId. Returns newest first.
+# 2. Install dependencies
+pip install -r requirements.txt
 
-**Request:**
+# 3. Run (SQLite used automatically if DATABASE_URL is not set)
+uvicorn app.main:app --reload --port 8000
+```
+
+Open http://localhost:8000 for the status page, or http://localhost:8000/docs for Swagger.
+
+### Environment variables
+
+Create a `.env` file (never commit it):
+
+```env
+DATABASE_URL=postgresql://user:pass@host/dbname
+ADMIN_SECRET=your-strong-secret
+PLAYFAB_SECRET_KEY=your-playfab-server-key
+ALLOWED_ORIGINS=*
+```
+
+> If `PLAYFAB_SECRET_KEY` is not set, ticket validation is skipped (dev mode). Always set it in production!
+
+---
+
+## 🔌 API Reference
+
+### `POST /api/FetchPoll`
+
+Fetch active polls for a TitleId.
+
 ```json
 {
   "TitleId": "63FDD",
   "PlayFabId": "ABCDEF123456",
-  "PlayFabTicket": "session-ticket-string",
+  "PlayFabTicket": "your-session-ticket",
   "IncludeInactive": false
 }
 ```
 
-**Response:** `Array of FetchPollsResponse`
-```json
-[
-  {
-    "PollId": 1,
-    "Question": "Best banana?",
-    "VoteOptions": ["Yellow", "Green"],
-    "VoteCount": 42,
-    "PredictionCount": 7,
-    "VoteCountsPerOption": [30, 12],
-    "PredictionCountsPerOption": [5, 2],
-    "StartTime": "2024-12-25T00:00:00Z",
-    "EndTime": null,
-    "isActive": true
-  }
-]
-```
+Returns an array of poll objects.
 
 ---
 
-### POST `/api/Vote`
+### `POST /api/Vote`
 
-Cast a vote or prediction. Returns updated poll state.
+Cast a vote or prediction.
 
-**Request:**
 ```json
 {
   "PollId": 1,
   "TitleId": "63FDD",
   "PlayFabId": "ABCDEF123456",
-  "OculusId": "oculus-id-optional",
-  "UserNonce": "nonce-optional",
-  "UserPlatform": "Quest",
   "OptionIndex": 0,
   "IsPrediction": false,
-  "PlayFabTicket": "session-ticket-string"
+  "PlayFabTicket": "your-session-ticket",
+  "OculusId": "",
+  "UserNonce": "",
+  "UserPlatform": "Quest"
 }
 ```
 
-**Response:** `VoteResponse` — same fields as FetchPollsResponse plus:
-```json
-{
-  "YourOptionIndex": 0,
-  "YourIsPrediction": false
-}
-```
+Returns the updated poll + `YourOptionIndex` / `YourIsPrediction`.
 
-**Error codes:**
+**Errors:**
 | HTTP | Meaning |
 |------|---------|
 | 401  | Invalid PlayFab ticket |
 | 404  | Poll not found |
-| 409  | Already voted on this poll |
-| 410  | Poll is no longer active |
+| 409  | Already voted |
+| 410  | Poll is closed |
 | 422  | Invalid OptionIndex |
 
 ---
 
-### POST `/admin/create-poll`
-
-Create a new poll. Requires `AdminSecret`.
+### `POST /admin/create-poll`
 
 ```json
 {
   "TitleId": "63FDD",
-  "Question": "Who would win in a fight?",
+  "Question": "Who wins?",
   "VoteOptions": ["Big Monke", "Small Monke"],
-  "EndTime": "2025-01-01T00:00:00Z",
+  "EndTime": null,
   "DeactivateExisting": true,
   "AdminSecret": "your-admin-secret"
 }
 ```
 
-### POST `/admin/deactivate-poll`
+### `POST /admin/deactivate-poll`
 
 ```json
 { "PollId": 1, "AdminSecret": "your-admin-secret" }
 ```
 
-### POST `/admin/polls`
-
-List all polls (including inactive).
+### `POST /admin/polls`
 
 ```json
 { "TitleId": "63FDD", "IncludeInactive": true, "AdminSecret": "your-admin-secret" }
@@ -175,53 +196,37 @@ List all polls (including inactive).
 
 ---
 
-## Vercel Deployment
+## 🎮 Unity Integration
 
-### 1. Add Vercel secrets
+In your `MonkeVoteController.cs`:
 
-```bash
-vercel secrets add monke_vote_admin_secret "your-strong-secret"
-vercel secrets add monke_vote_playfab_secret "your-playfab-server-key"
-vercel secrets add monke_vote_allowed_origins "https://your-game-origin.com"
-# For SQLite on Vercel (ephemeral /tmp — data resets on cold start):
-# Leave monke_vote_database_url unset, or point to Postgres/PlanetScale for persistence
-```
-
-> **Persistence note:** Vercel's filesystem is ephemeral. For a real deployment use a
-> hosted Postgres (e.g. [Supabase](https://supabase.com), [Railway](https://railway.app),
-> [Neon](https://neon.tech)) and set `DATABASE_URL` to the postgres connection string.
-> SQLAlchemy supports Postgres with zero code changes — just swap the URL and add
-> `psycopg2-binary` to requirements.txt.
-
-### 2. Deploy
-
-```bash
-vercel --prod
-```
-
----
-
-## Unity Integration Notes
-
-Your `MonkeVoteController.cs` should:
-
-1. Call `POST /api/FetchPoll` on scene load to populate the vote machine.
+1. Call `POST /api/FetchPoll` on scene load.
 2. Call `POST /api/Vote` when a player selects an option.
-3. Use the `VoteCountsPerOption` arrays to drive the result bar widths in `MonkeVoteResult.cs`.
-4. Handle HTTP 409 (already voted) gracefully — show the player their previous selection.
-5. Handle HTTP 410 (poll closed) by hiding the vote UI.
-
-The `YourOptionIndex` + `YourIsPrediction` fields in `VoteResponse` let you highlight
-the player's choice without a second fetch.
+3. Use `VoteCountsPerOption` to drive result bar widths.
+4. Handle HTTP 409 (already voted) — show their previous choice.
+5. Handle HTTP 410 (poll closed) — hide the vote UI.
 
 ---
 
-## Security Checklist
+## 🔒 Security Checklist
 
-- [x] PlayFab ticket validated server-side (set `PLAYFAB_SECRET_KEY`)
-- [x] Admin endpoints behind shared secret (set `ADMIN_SECRET`)
-- [x] Duplicate vote prevented at both app and DB level (`UniqueConstraint`)
-- [x] Input validation via Pydantic (OptionIndex must be 0 or 1, options exactly 2)
-- [x] CORS restricted to known origins in production (`ALLOWED_ORIGINS`)
-- [ ] Rate limiting — add `slowapi` if you need per-IP throttling
+- [x] PlayFab ticket validated server-side (`PLAYFAB_SECRET_KEY`)
+- [x] Admin endpoints behind shared secret (`ADMIN_SECRET`)
+- [x] Duplicate vote prevented at app + DB level
+- [x] Input validation via Pydantic
+- [x] CORS configurable per deployment
+- [ ] Rate limiting — add `slowapi` if needed
 - [ ] HTTPS — enforced automatically by Vercel
+
+---
+
+## 📜 Credits
+
+**Made by Validation with love &lt;3**  
+AI assistance by [ChatGPT](https://chat.openai.com) (OpenAI)
+
+---
+
+## 📄 License
+
+MIT — free to use, fork, and modify.
